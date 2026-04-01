@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Aviation Weather — SCA2116</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Barlow:wght@300;400;500;600&family=Barlow+Condensed:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:        #0d1117;
+    --bg2:       #161b22;
+    --bg3:       #21262d;
+    --border:    #30363d;
+    --border2:   #3d444d;
+    --text:      #e6edf3;
+    --text2:     #8b949e;
+    --text3:     #4d5563;
+    --accent:    #f0a500;
+    --accent2:   #e8890a;
+    --vfr:       #3fb950;
+    --vfr-bg:    #0d2117;
+    --mvfr:      #58a6ff;
+    --mvfr-bg:   #0d1d3a;
+    --ifr:       #f85149;
+    --ifr-bg:    #2a0d0c;
+    --lifr:      #d2a8ff;
+    --lifr-bg:   #1d0d33;
+    --radius:    6px;
+    --radius-lg: 10px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Barlow', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 0;
+  }
+
+  /* Header */
+  .header {
+    background: var(--bg2);
+    border-bottom: 1px solid var(--border);
+    padding: 16px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .header-left { display: flex; align-items: center; gap: 14px; }
+  .logo-mark {
+    width: 36px; height: 36px;
+    background: var(--accent);
+    border-radius: 4px;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+  .logo-mark svg { width: 20px; height: 20px; }
+  .header-title { font-family: 'Barlow Condensed', sans-serif; font-size: 20px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+  .header-sub { font-size: 12px; color: var(--text2); margin-top: 1px; font-family: 'IBM Plex Mono', monospace; }
+  .header-time { font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: var(--text2); text-align: right; }
+  .header-time span { color: var(--accent); font-weight: 500; display: block; font-size: 14px; }
+
+  /* Main */
+  .main { max-width: 960px; margin: 0 auto; padding: 24px 20px; }
+
+  /* Controls */
+  .controls-bar {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 16px;
+    margin-bottom: 20px;
+  }
+  .controls-row { display: flex; gap: 8px; margin-bottom: 12px; }
+  .station-input {
+    flex: 1;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 10px 14px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 14px;
+    color: var(--text);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    transition: border-color 0.2s;
+  }
+  .station-input:focus { outline: none; border-color: var(--accent); }
+  .station-input::placeholder { color: var(--text3); text-transform: none; letter-spacing: 0; }
+
+  .fetch-btn {
+    background: var(--accent);
+    color: #000;
+    border: none;
+    border-radius: var(--radius);
+    padding: 10px 20px;
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: background 0.2s, opacity 0.2s;
+    white-space: nowrap;
+  }
+  .fetch-btn:hover { background: var(--accent2); }
+  .fetch-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  .presets-row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .presets-label { font-size: 11px; color: var(--text3); font-family: 'IBM Plex Mono', monospace; text-transform: uppercase; letter-spacing: 0.06em; margin-right: 2px; }
+  .preset {
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 3px 10px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    color: var(--text2);
+    cursor: pointer;
+    transition: all 0.15s;
+    letter-spacing: 0.04em;
+  }
+  .preset:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* Legend */
+  .legend {
+    display: flex; gap: 16px; flex-wrap: wrap;
+    margin-bottom: 20px; padding: 0 2px;
+  }
+  .legend-item { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text2); }
+  .legend-dot { width: 8px; height: 8px; border-radius: 50%; }
+
+  /* Loading / Error */
+  .loading {
+    text-align: center; padding: 48px 20px;
+    font-family: 'IBM Plex Mono', monospace; font-size: 13px; color: var(--text2);
+  }
+  .loading::after {
+    content: ''; display: block; width: 24px; height: 24px;
+    border: 2px solid var(--border2); border-top-color: var(--accent);
+    border-radius: 50%; margin: 16px auto 0;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .error-box {
+    background: var(--ifr-bg); border: 1px solid var(--ifr);
+    border-radius: var(--radius); padding: 12px 16px;
+    font-size: 13px; color: var(--ifr); margin-bottom: 12px;
+    font-family: 'IBM Plex Mono', monospace;
+  }
+
+  /* Station card */
+  .station-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    margin-bottom: 16px;
+    overflow: hidden;
+    animation: fadeIn 0.3s ease;
+  }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+  .card-header {
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px;
+  }
+  .card-header-left { display: flex; align-items: center; gap: 12px; }
+  .icao-id {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 28px; font-weight: 700; letter-spacing: 0.08em;
+    line-height: 1;
+  }
+  .station-info { }
+  .station-full-name { font-size: 13px; font-weight: 500; color: var(--text); }
+  .obs-time-small { font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: var(--text2); margin-top: 2px; }
+
+  .cat-badge {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 14px; font-weight: 700; letter-spacing: 0.1em;
+    padding: 5px 12px; border-radius: 4px;
+    text-transform: uppercase;
+  }
+  .cat-vfr  { background: var(--vfr-bg);  color: var(--vfr);  border: 1px solid var(--vfr); }
+  .cat-mvfr { background: var(--mvfr-bg); color: var(--mvfr); border: 1px solid var(--mvfr); }
+  .cat-ifr  { background: var(--ifr-bg);  color: var(--ifr);  border: 1px solid var(--ifr); }
+  .cat-lifr { background: var(--lifr-bg); color: var(--lifr); border: 1px solid var(--lifr); }
+  .cat-unknown { background: var(--bg3); color: var(--text2); border: 1px solid var(--border); }
+
+  .card-body { padding: 18px; }
+
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 14px;
+    margin-bottom: 18px;
+  }
+  .stat-item { }
+  .stat-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px; color: var(--text3);
+    text-transform: uppercase; letter-spacing: 0.08em;
+    margin-bottom: 4px;
+  }
+  .stat-value { font-size: 15px; font-weight: 500; color: var(--text); line-height: 1.3; }
+  .stat-sub { font-size: 12px; color: var(--text2); margin-top: 3px; }
+
+  .divider { height: 1px; background: var(--border); margin: 14px 0; }
+
+  .raw-section { margin-bottom: 12px; }
+  .raw-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px; color: var(--text3);
+    text-transform: uppercase; letter-spacing: 0.08em;
+    margin-bottom: 6px;
+  }
+  .raw-text {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 10px 14px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px; color: var(--text2);
+    word-break: break-all; line-height: 1.7;
+    white-space: pre-wrap;
+  }
+
+  .taf-section { margin-top: 12px; }
+
+  /* Footer */
+  .footer {
+    border-top: 1px solid var(--border);
+    padding: 14px 24px;
+    display: flex; align-items: center; justify-content: space-between;
+    font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: var(--text3);
+    flex-wrap: wrap; gap: 8px;
+    margin-top: 24px;
+  }
+  .footer a { color: var(--text3); text-decoration: none; }
+  .footer a:hover { color: var(--accent); }
+
+  /* Updated tag */
+  .updated-bar {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px; color: var(--text3);
+    margin-bottom: 16px; text-align: right;
+  }
+
+  @media (max-width: 600px) {
+    .header { padding: 12px 16px; }
+    .main { padding: 16px 12px; }
+    .stats-grid { grid-template-columns: repeat(2, 1fr); }
+    .icao-id { font-size: 22px; }
+  }
+</style>
+</head>
+<body>
+
+<header class="header">
+  <div class="header-left">
+    <div class="logo-mark">
+      <svg viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M10 2L3 8v9h5v-5h4v5h5V8L10 2z" fill="#000" opacity="0.9"/>
+        <path d="M2 18h16" stroke="#000" stroke-width="1.5" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <div>
+      <div class="header-title">Aviation Weather</div>
+      <div class="header-sub">SCA2116 · Live METARs &amp; TAFs</div>
+    </div>
+  </div>
+  <div class="header-time">
+    <span id="utcClock">--:--:-- UTC</span>
+    <span id="utcDate" style="font-size:11px;color:var(--text3);font-weight:400;"></span>
+  </div>
+</header>
+
+<main class="main">
+
+  <div class="controls-bar">
+    <div class="controls-row">
+      <input class="station-input" type="text" id="stationInput"
+        placeholder="Enter ICAO codes e.g. YPPH YMML YSSY"
+        value="YPPH YMML YSSY" />
+      <button class="fetch-btn" id="fetchBtn" onclick="fetchWeather()">Fetch</button>
+    </div>
+    <div class="presets-row">
+      <span class="presets-label">Quick:</span>
+      <button class="preset" onclick="setPreset('YPPH')">YPPH</button>
+      <button class="preset" onclick="setPreset('YMML')">YMML</button>
+      <button class="preset" onclick="setPreset('YSSY')">YSSY</button>
+      <button class="preset" onclick="setPreset('YBBN')">YBBN</button>
+      <button class="preset" onclick="setPreset('YPAD')">YPAD</button>
+      <button class="preset" onclick="setPreset('YPDN')">YPDN</button>
+      <button class="preset" onclick="setPreset('YMHB')">YMHB</button>
+      <button class="preset" onclick="setPreset('YPPH YMML YSSY YBBN YPAD YPDN')">All major</button>
+    </div>
+  </div>
+
+  <div class="legend">
+    <div class="legend-item"><div class="legend-dot" style="background:var(--vfr)"></div>VFR — &gt;5000m / &gt;3000ft ceiling</div>
+    <div class="legend-item"><div class="legend-dot" style="background:var(--mvfr)"></div>MVFR — 1600–5000m / 1000–3000ft</div>
+    <div class="legend-item"><div class="legend-dot" style="background:var(--ifr)"></div>IFR — &lt;1600m / &lt;1000ft ceiling</div>
+    <div class="legend-item"><div class="legend-dot" style="background:var(--lifr)"></div>LIFR — &lt;800m / &lt;500ft ceiling</div>
+  </div>
+
+  <div id="output"></div>
+
+</main>
+
+<footer class="footer">
+  <span>Data: NOAA Aviation Weather Center — aviationweather.gov</span>
+  <span>For training reference only · Not for operational use · <a href="https://aviationweather.gov" target="_blank">aviationweather.gov</a></span>
+</footer>
+
+<script>
+const STATION_NAMES = {
+  YPPH: 'Perth Airport', YMML: 'Melbourne Tullamarine', YSSY: 'Sydney Kingsford Smith',
+  YBBN: 'Brisbane Airport', YPAD: 'Adelaide Airport', YPDN: 'Darwin Airport',
+  YMHB: 'Hobart Airport', YPEA: 'RAAF Pearce', YSWM: 'Williamtown RAAF',
+  YBCS: 'Cairns Airport', YBTL: 'Townsville Airport', YPKG: 'Kalgoorlie-Boulder',
+  YBRM: 'Broome Airport', YPJT: 'Jandakot Airport', YSCB: 'Canberra Airport',
+  YMEN: 'Melbourne Essendon', YBER: 'Beverley', YBKE: 'Broken Hill'
+};
+
+// UTC clock
+function updateClock() {
+  const now = new Date();
+  const h = String(now.getUTCHours()).padStart(2,'0');
+  const m = String(now.getUTCMinutes()).padStart(2,'0');
+  const s = String(now.getUTCSeconds()).padStart(2,'0');
+  document.getElementById('utcClock').textContent = `${h}:${m}:${s} UTC`;
+  const months = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+  document.getElementById('utcDate').textContent =
+    `${String(now.getUTCDate()).padStart(2,'0')} ${months[now.getUTCMonth()]} ${now.getUTCFullYear()}`;
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+function setPreset(val) {
+  document.getElementById('stationInput').value = val;
+  fetchWeather();
+}
+
+function flightCategory(visM, ceilFt) {
+  if (visM === null && ceilFt === null) return 'unknown';
+  const v = visM ?? 99999;
+  const c = ceilFt ?? 99999;
+  if (v < 800 || c < 500) return 'lifr';
+  if (v < 1600 || c < 1000) return 'ifr';
+  if (v < 5000 || c < 3000) return 'mvfr';
+  return 'vfr';
+}
+
+function catLabel(cat) {
+  return { vfr:'VFR', mvfr:'MVFR', ifr:'IFR', lifr:'LIFR', unknown:'—' }[cat];
+}
+
+function windDir(deg) {
+  const dirs = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
+  return dirs[Math.round(deg / 22.5) % 16];
+}
+
+function parseObs(obs) {
+  // Wind
+  let wind = '—';
+  if (obs.wdir_degrees !== undefined && obs.wspd_kt !== undefined) {
+    if (obs.wspd_kt === 0) {
+      wind = 'Calm';
+    } else {
+      const dir = String(obs.wdir_degrees).padStart(3,'0');
+      const compass = windDir(obs.wdir_degrees);
+      const gust = obs.wgst_kt ? ` G${obs.wgst_kt}` : '';
+      wind = `${dir}° (${compass}) / ${obs.wspd_kt}${gust} kt`;
+    }
+  }
+
+  // Visibility
+  let vis = '—'; let visM = null;
+  if (obs.visibility_statute_mi !== undefined) {
+    const sm = parseFloat(obs.visibility_statute_mi);
+    visM = Math.round(sm * 1609);
+    const km = (visM / 1000).toFixed(1);
+    vis = visM >= 9900 ? '10 km+' : `${km} km`;
+    vis += ` (${sm} SM)`;
+  }
+
+  // Sky / ceiling
+  let sky = '—'; let ceilFt = null;
+  if (obs.sky_condition) {
+    const layers = Array.isArray(obs.sky_condition) ? obs.sky_condition : [obs.sky_condition];
+    const parts = layers.map(l => {
+      const cover = l['@_sky_cover'] || l.sky_cover || '';
+      const base  = l['@_cloud_base_ft_agl'] || l.cloud_base_ft_agl || '';
+      return base ? `${cover} ${base}ft` : cover;
+    });
+    sky = parts.join(' · ') || 'SKC';
+    const ceilLayer = layers.find(l => ['BKN','OVC','OVX'].includes(l['@_sky_cover'] || l.sky_cover));
+    if (ceilLayer) ceilFt = parseInt(ceilLayer['@_cloud_base_ft_agl'] || ceilLayer.cloud_base_ft_agl);
+  }
+
+  const temp  = obs.temp_c !== undefined ? `${obs.temp_c}°C` : '—';
+  const dew   = obs.dewpoint_c !== undefined ? `${obs.dewpoint_c}°C` : '—';
+  const qnh   = obs.altim_in_hg !== undefined
+    ? `${(obs.altim_in_hg * 33.8639).toFixed(0)} hPa`
+    : '—';
+  const qnhSub = obs.altim_in_hg !== undefined ? `${parseFloat(obs.altim_in_hg).toFixed(2)}" Hg` : '';
+  const wx    = obs.wx_string || 'Nil';
+  const raw   = obs.raw_text || '';
+
+  let obsTime = '—';
+  if (obs.observation_time) {
+    const d = new Date(obs.observation_time);
+    const dd = String(d.getUTCDate()).padStart(2,'0');
+    const hh = String(d.getUTCHours()).padStart(2,'0');
+    const mm = String(d.getUTCMinutes()).padStart(2,'0');
+    const months = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+    obsTime = `${dd} ${months[d.getUTCMonth()]} ${d.getUTCFullYear()} · ${hh}:${mm} UTC`;
+  }
+
+  const cat = flightCategory(visM, ceilFt);
+  return { wind, vis, sky, temp, dew, qnh, qnhSub, wx, raw, cat, obsTime };
+}
+
+async function fetchWeather() {
+  const btn = document.getElementById('fetchBtn');
+  const out = document.getElementById('output');
+  const raw = document.getElementById('stationInput').value.trim().toUpperCase();
+  const stations = raw.split(/[\s,]+/).filter(s => s.length === 4);
+
+  if (!stations.length) {
+    out.innerHTML = '<div class="error-box">Enter valid 4-letter ICAO codes (e.g. YPPH YMML).</div>';
+    return;
+  }
+
+  btn.disabled = true;
+  btn.textContent = 'Loading...';
+  out.innerHTML = '<div class="loading">Fetching live weather data</div>';
+
+  const ids = stations.join(',');
+  const metarUrl = `https://aviationweather.gov/api/data/metar?ids=${ids}&format=json&taf=false`;
+  const tafUrl   = `https://aviationweather.gov/api/data/taf?ids=${ids}&format=json`;
+
+  try {
+    const [mr, tr] = await Promise.all([fetch(metarUrl), fetch(tafUrl)]);
+    const metarData = await mr.json();
+    const tafData   = await tr.json();
+
+    btn.disabled = false;
+    btn.textContent = 'Fetch';
+
+    if (!Array.isArray(metarData) || metarData.length === 0) {
+      out.innerHTML = '<div class="error-box">No METAR data returned. Verify ICAO codes — Australian airports use Y prefix (e.g. YPPH not YPER).</div>';
+      return;
+    }
+
+    const now = new Date();
+    const hh = String(now.getUTCHours()).padStart(2,'0');
+    const mm = String(now.getUTCMinutes()).padStart(2,'0');
+    const months = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+    const nowStr = `${String(now.getUTCDate()).padStart(2,'0')} ${months[now.getUTCMonth()]} ${now.getUTCFullYear()} · ${hh}:${mm} UTC`;
+
+    let html = `<div class="updated-bar">Last fetched: ${nowStr}</div>`;
+
+    for (const obs of metarData) {
+      const id   = obs.icaoId || obs.station_id || '—';
+      const name = STATION_NAMES[id] || '';
+      const p    = parseObs(obs);
+
+      // Find TAF
+      let tafHtml = '';
+      if (Array.isArray(tafData)) {
+        const taf = tafData.find(t => (t.icaoId || t.station_id) === id);
+        if (taf && taf.rawTAF) {
+          tafHtml = `
+            <div class="taf-section">
+              <div class="raw-label">TAF</div>
+              <div class="raw-text">${taf.rawTAF}</div>
+            </div>`;
+        }
+      }
+
+      html += `
+        <div class="station-card">
+          <div class="card-header">
+            <div class="card-header-left">
+              <div class="icao-id">${id}</div>
+              <div class="station-info">
+                ${name ? `<div class="station-full-name">${name}</div>` : ''}
+                <div class="obs-time-small">OBS: ${p.obsTime}</div>
+              </div>
+            </div>
+            <div class="cat-badge cat-${p.cat}">${catLabel(p.cat)}</div>
+          </div>
+          <div class="card-body">
+            <div class="stats-grid">
+              <div class="stat-item">
+                <div class="stat-label">Wind</div>
+                <div class="stat-value">${p.wind}</div>
+              </div>
+              <div class="stat-item">
+                <div class="stat-label">Visibility</div>
+                <div class="stat-value">${p.vis}</div>
+              </div>
+              <div class="stat-item">
+                <div class="stat-label">Sky / ceiling</div>
+                <div class="stat-value" style="font-size:13px">${p.sky}</div>
+              </div>
+              <div class="stat-item">
+                <div class="stat-label">Temperature</div>
+                <div class="stat-value">${p.temp}</div>
+                <div class="stat-sub">Dew: ${p.dew}</div>
+              </div>
+              <div class="stat-item">
+                <div class="stat-label">QNH</div>
+                <div class="stat-value">${p.qnh}</div>
+                <div class="stat-sub">${p.qnhSub}</div>
+              </div>
+              <div class="stat-item">
+                <div class="stat-label">Present WX</div>
+                <div class="stat-value">${p.wx}</div>
+              </div>
+            </div>
+            <div class="divider"></div>
+            <div class="raw-section">
+              <div class="raw-label">Raw METAR</div>
+              <div class="raw-text">${p.raw}</div>
+            </div>
+            ${tafHtml}
+          </div>
+        </div>`;
+    }
+
+    out.innerHTML = html;
+
+  } catch (err) {
+    btn.disabled = false;
+    btn.textContent = 'Fetch';
+    out.innerHTML = `<div class="error-box">Error: ${err.message}<br>Check your internet connection and try again.</div>`;
+  }
+}
+
+// Auto-fetch on load
+fetchWeather();
+</script>
+</body>
+</html>
